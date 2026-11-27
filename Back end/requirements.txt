@@ -1,19 +1,23 @@
-fastapi>=0.111.0
+fastapi>=0.111.0,<1.0
 uvicorn[standard]>=0.29.0
 python-multipart>=0.0.9
-pydantic>=2.7.0
+pydantic[email]>=2.7.0
 pydantic-settings>=2.2.0
 python-dotenv>=1.0.0
 
-# OCR pipeline
+# Extração de texto (nativo primeiro, OCR só em páginas escaneadas)
+pypdf>=4.2.0
 pdf2image>=1.17.0
 opencv-python-headless>=4.9.0
 pytesseract>=0.3.10
 Pillow>=10.3.0
 numpy>=1.26.0
 
-# LLM
+# LLM (API compatível com OpenAI: Groq, OpenAI, OpenRouter)
 openai>=1.30.0
 
-# Database
+# Banco, storage e auth
 supabase>=2.5.0
+
+# Assinaturas
+stripe>=9.0.0
