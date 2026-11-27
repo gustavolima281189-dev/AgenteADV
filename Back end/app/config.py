@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     max_pages: int = 150
     ocr_dpi: int = 300
     min_chars_texto_nativo: int = 40  # abaixo disso a página é tratada como escaneada
+    ocr_confianca_minima: float = 55.0  # abaixo disso o scan vai direto para revisão humana
 
     # Web
     cors_origins: str = "http://localhost:3000"

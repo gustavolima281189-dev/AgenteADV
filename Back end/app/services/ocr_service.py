@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import logging
 from dataclasses import dataclass
+from typing import Optional
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -32,6 +33,19 @@ class Extracao:
     texto: str
     paginas: int
     paginas_ocr: int
+    confianca_ocr: Optional[float] = None  # média 0–100 das páginas com OCR
+
+    @property
+    def ilegivel(self) -> bool:
+        """Sem texto útil, ou só OCR de baixa confiança (foto tremida, scan ruim).
+        Nesses casos a IA receberia lixo: o documento vai direto para revisão."""
+        if len(self.texto.strip()) < 30:
+            return True
+        return (
+            self.paginas_ocr == self.paginas
+            and self.confianca_ocr is not None
+            and self.confianca_ocr < settings.ocr_confianca_minima
+        )
 
     @property
     def metodo(self) -> str:
@@ -65,6 +79,7 @@ def extrair_texto(pdf_bytes: bytes) -> Extracao:
 
     textos: list[str] = []
     paginas_ocr = 0
+    confiancas: list[float] = []
     for i, page in enumerate(reader.pages):
         try:
             nativo = (page.extract_text() or "").strip()
@@ -74,14 +89,19 @@ def extrair_texto(pdf_bytes: bytes) -> Extracao:
             textos.append(nativo)
             continue
         paginas_ocr += 1
-        textos.append(_ocr_pagina(pdf_bytes, i + 1))
+        texto_ocr, conf = _ocr_pagina(pdf_bytes, i + 1)
+        textos.append(texto_ocr)
+        if conf is not None:
+            confiancas.append(conf)
 
     texto = "\n\n".join(t for t in textos if t.strip())
-    logger.info("Extração: %d páginas, %d via OCR", total, paginas_ocr)
-    return Extracao(texto=texto, paginas=total, paginas_ocr=paginas_ocr)
+    media = round(sum(confiancas) / len(confiancas), 1) if confiancas else None
+    logger.info("Extração: %d páginas, %d via OCR, confiança %s", total, paginas_ocr, media)
+    return Extracao(texto=texto, paginas=total, paginas_ocr=paginas_ocr, confianca_ocr=media)
 
 
-def _ocr_pagina(pdf_bytes: bytes, numero: int) -> str:
+def _ocr_pagina(pdf_bytes: bytes, numero: int) -> tuple[str, Optional[float]]:
+    """Retorna (texto, confiança média 0–100 das palavras). Uma única passada do Tesseract."""
     # imports pesados só quando realmente há página escaneada
     import pytesseract
     from pdf2image import convert_from_bytes
@@ -90,8 +110,29 @@ def _ocr_pagina(pdf_bytes: bytes, numero: int) -> str:
         pdf_bytes, dpi=settings.ocr_dpi, fmt="png", first_page=numero, last_page=numero
     )
     if not imagens:
-        return ""
-    return pytesseract.image_to_string(_preprocess(imagens[0]), lang="por", config=_TESSERACT_CONFIG)
+        return "", None
+    dados = pytesseract.image_to_data(
+        _preprocess(imagens[0]), lang="por", config=_TESSERACT_CONFIG, output_type=pytesseract.Output.DICT
+    )
+    return montar_texto_ocr(dados)
+
+
+def montar_texto_ocr(dados: dict) -> tuple[str, Optional[float]]:
+    linhas: dict[tuple[int, int, int], list[str]] = {}
+    confs: list[float] = []
+    for i, palavra in enumerate(dados.get("text", [])):
+        palavra = (palavra or "").strip()
+        try:
+            conf = float(dados["conf"][i])
+        except (TypeError, ValueError):
+            conf = -1.0
+        if not palavra or conf < 0:
+            continue
+        confs.append(conf)
+        chave = (dados["block_num"][i], dados["par_num"][i], dados["line_num"][i])
+        linhas.setdefault(chave, []).append(palavra)
+    texto = "\n".join(" ".join(p) for _, p in sorted(linhas.items()))
+    return texto, (sum(confs) / len(confs) if confs else None)
 
 
 def _preprocess(pil_image):

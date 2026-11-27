@@ -85,3 +85,19 @@ def test_limite_de_paginas(monkeypatch):
 
 def test_dados_padrao_sao_validos():
     assert DadosExtraidos().tipo == "Indeterminado"
+
+
+def test_montar_texto_ocr_e_confianca():
+    dados = {"text": ["Olá", "mundo", "", "fim"], "conf": ["90", "80", "-1", "70"],
+             "block_num": [1, 1, 1, 2], "par_num": [1, 1, 1, 1], "line_num": [1, 1, 1, 1]}
+    texto, conf = ocr_service.montar_texto_ocr(dados)
+    assert texto == "Olá mundo\nfim" and conf == 80
+
+
+def test_scan_com_baixa_confianca_e_ilegivel():
+    e = ocr_service.Extracao(texto="x" * 5000, paginas=1, paginas_ocr=1, confianca_ocr=30)
+    assert e.ilegivel
+    e2 = ocr_service.Extracao(texto="x" * 5000, paginas=1, paginas_ocr=1, confianca_ocr=88)
+    assert not e2.ilegivel
+    e3 = ocr_service.Extracao(texto="x" * 5000, paginas=2, paginas_ocr=1, confianca_ocr=20)
+    assert not e3.ilegivel  # há página digital boa: deixa a IA tentar

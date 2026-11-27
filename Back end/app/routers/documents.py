@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 
 from app.auth import contexto_atual
 from app.config import settings
-from app.models.schemas import Documento, DocumentoLista, DocumentoRevisao, Estatisticas, StatusLeitura, UrlResposta
+from app.models.schemas import DadosExtraidos, Documento, DocumentoLista, DocumentoRevisao, Estatisticas, StatusLeitura, UrlResposta
 from app.services import db_service, llm_service, ocr_service, storage_service
 from app.services.tenancy import Contexto
 
@@ -56,12 +56,13 @@ def upload_document(file: UploadFile = File(...), ctx: Contexto = Depends(contex
 
     # 4) IA — texto ilegível não gasta chamada, mas vira item na fila de revisão
     truncado = False
-    if len(extracao.texto.strip()) < 30:
-        dados = llm_service.DadosExtraidos(
-            status_leitura=StatusLeitura.FALHA,
-            motivo_falha="Não foi possível extrair texto legível (digitalização ruim ou imagem sem texto).",
-            sintese="Documento sem texto legível.",
-        )
+    if extracao.ilegivel:
+        motivo = "Não foi possível extrair texto legível (digitalização ruim ou imagem sem texto)."
+        if extracao.confianca_ocr is not None and len(extracao.texto.strip()) >= 30:
+            motivo = (f"Digitalização de baixa qualidade: o OCR teve só {extracao.confianca_ocr:.0f}% de confiança. "
+                      "Confira o PDF original ou envie um scan melhor.")
+        dados = DadosExtraidos(status_leitura=StatusLeitura.FALHA, motivo_falha=motivo,
+                               sintese="Documento sem texto legível.")
     else:
         try:
             dados, truncado = llm_service.extrair_dados(extracao.texto)
