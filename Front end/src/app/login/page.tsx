@@ -183,7 +183,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-[11px] mt-5" style={{ color: 'var(--text-3)' }}>
-          <Link href="/" style={{ color: 'var(--text-3)' }}>Leitor ADV</Link> · Sistema de triagem jurídica
+          Não tem conta? <Link href="/cadastro" style={{ color: 'var(--ink-primary)' }}>Criar conta grátis</Link>
         </p>
       </div>
     </div>

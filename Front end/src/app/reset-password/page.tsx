@@ -15,26 +15,31 @@ export default function ResetPasswordPage() {
   const [ready, setReady]         = useState(false)
   const [showPass, setShowPass]   = useState(false)
   const [showConf, setShowConf]   = useState(false)
+  const [linkInvalido, setLinkInvalido] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
   const router  = useRouter()
 
   useEffect(() => {
     registerGSAP()
-    supabase.auth.onAuthStateChange((event) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setReady(true)
     })
+    // o evento pode disparar antes do listener: se já há sessão de recuperação, libera
+    supabase.auth.getSession().then(({ data: { session } }) => { if (session) setReady(true) })
+    const t = setTimeout(() => setLinkInvalido(true), 8000)
     if (cardRef.current) {
       gsap.fromTo(cardRef.current,
         { opacity: 0, y: 24 },
         { opacity: 1, y: 0, duration: 0.7, ease: 'expo.out' }
       )
     }
+    return () => { sub.subscription.unsubscribe(); clearTimeout(t) }
   }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (password !== confirm) { setError('As senhas não coincidem.'); return }
-    if (password.length < 6)  { setError('Mínimo de 6 caracteres.'); return }
+    if (password.length < 8)  { setError('Mínimo de 8 caracteres.'); return }
     setLoading(true); setError('')
     const { error } = await supabase.auth.updateUser({ password })
     if (error) { setError('Falha ao redefinir. Tente novamente.'); setLoading(false) }
@@ -65,7 +70,9 @@ export default function ResetPasswordPage() {
           {!ready ? (
             <div className="flex flex-col items-center gap-3 py-6">
               <span className="w-6 h-6 border-2 border-t-transparent rounded-full" style={{ borderColor: 'var(--ink-primary)', animation: 'spin 0.8s linear infinite' }} />
-              <p className="text-[13px]" style={{ color: 'var(--text-3)' }}>Verificando link...</p>
+              <p className="text-[13px] text-center" style={{ color: 'var(--text-3)' }}>
+                {linkInvalido ? <>Link inválido ou expirado. <a href="/login" style={{ color: 'var(--ink-primary)' }}>Solicite um novo</a>.</> : 'Verificando link...'}
+              </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">

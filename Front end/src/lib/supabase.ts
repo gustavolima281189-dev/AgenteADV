@@ -1,20 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 
+// Usado só para AUTENTICAÇÃO no navegador. Dados passam pela API do backend.
 export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder'
 )
-
-export interface DocumentoJuridico {
-  id: string
-  tipo: string
-  categoria_area: string
-  numero_processo_ou_id: string | null
-  data_identificada: string | null
-  polo_ativo_ou_contratante: string[]
-  polo_passivo_ou_contratado: string[]
-  sintese: string
-  status_leitura: 'Sucesso' | 'Falha'
-  criado_em: string
-  user_id: string | null
-}
